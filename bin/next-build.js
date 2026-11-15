@@ -26,5 +26,6 @@ if (snapshotRoot) {
   };
 }
 
-process.argv = [process.argv[0], "next", "build", "--webpack", ...process.argv.slice(2)];
-require("next/dist/bin/next");
+const nextCli = require.resolve("next/dist/bin/next");
+process.argv = [process.argv[0], nextCli, "build", "--webpack", ...process.argv.slice(2)];
+require(nextCli);
