@@ -93,6 +93,7 @@ interface Props {
   savedDefaultThinkingLevel?: string | null;
   /** Saves a reasoning level as the default for new sessions and selects it here. */
   onSetDefaultThinkingLevel?: (level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") => void;
+  stopRequested?: boolean;
   retryInfo?: { attempt: number; maxAttempts: number; errorMessage?: string } | null;
   queuedMessages?: QueuedMessages | null;
   inputHistory?: string[];
@@ -725,7 +726,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   onCompact, onAbortCompaction, isCompacting, compactError, onDismissCompactError, compactResult, toolPreset, onToolPresetChange,
   thinkingLevel, isAutoThinkingSelection = false, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
   savedDefaultThinkingLevel, onSetDefaultThinkingLevel,
-  retryInfo, queuedMessages, inputHistory = [], onRecallQueue,
+  stopRequested = false, retryInfo, queuedMessages, inputHistory = [], onRecallQueue,
   slashCommands, slashCommandsLoading, onLoadSlashCommands,
   extensionUiOpen = false,
   onBuiltinCommand,
@@ -1983,6 +1984,11 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 <QueuedMessageRow key={`followup-${i}`} kind="follow-up" text={text} />
               ))}
             </div>
+          </div>
+        )}
+        {stopRequested && isStreaming && (
+          <div role="status" style={{ marginBottom: 8, padding: "6px 10px", border: "1px solid rgba(234,179,8,0.3)", borderRadius: 6, background: "rgba(234,179,8,0.08)", color: "var(--text-muted)", fontSize: 12, lineHeight: 1.5 }}>
+            {t("chat.stopRequested")}
           </div>
         )}
         {/* Retry banner */}

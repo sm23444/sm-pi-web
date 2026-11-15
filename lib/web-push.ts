@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import webpush from "web-push";
+import { showDesktopNotification } from "./windows-desktop-notification";
 import { writePrivateFileAtomicSync } from "./atomic-file";
 import { enLocale } from "./i18n/messages/en";
 import { getLocalePlugin } from "./i18n/registry";
@@ -10,6 +11,7 @@ export interface PushSubscriptionRecord {
   endpoint: string;
   keys: { p256dh: string; auth: string };
   locale: string;
+  nativeDesktop?: boolean;
 }
 
 interface PushStateFile {
@@ -32,7 +34,7 @@ export interface WebPushNotifier {
   getVapidPublicKey: () => string;
   addSubscription: (subscription: PushSubscriptionRecord) => void;
   /** `sessionName` titles the notification; without one it reads "Session complete". */
-  notifySessionComplete: (sessionId: string, sessionName?: string) => Promise<void>;
+  notifySessionComplete: (sessionId: string, sessionName?: string, options?: { skipNativeDesktop?: boolean }) => Promise<void>;
 }
 
 function stateFilePath(): string {
@@ -130,7 +132,7 @@ export function createWebPushNotifier(environment: WebPushEnvironment): WebPushN
       ];
       saveState();
     },
-    async notifySessionComplete(sessionId, sessionName) {
+    async notifySessionComplete(sessionId, sessionName, options) {
       if (state.subscriptions.length === 0) return;
       const payloadFor = (locale: string) => ({
         title: sessionName ?? localeText(locale, "sessionComplete"),
@@ -141,6 +143,7 @@ export function createWebPushNotifier(environment: WebPushEnvironment): WebPushN
 
       let pruned = false;
       for (const subscription of [...state.subscriptions]) {
+        if (options?.skipNativeDesktop && subscription.nativeDesktop) continue;
         try {
           await environment.send(
             subscription,
@@ -180,6 +183,7 @@ export function addSubscription(subscription: PushSubscriptionRecord): Promise<v
 }
 
 export async function notifySessionComplete(sessionId: string, sessionName?: string): Promise<void> {
+  await showDesktopNotification(sessionId, sessionName).catch(() => false);
   const notifier = await getNotifier();
-  await notifier.notifySessionComplete(sessionId, sessionName);
+  await notifier.notifySessionComplete(sessionId, sessionName, { skipNativeDesktop: true });
 }

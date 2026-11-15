@@ -397,7 +397,7 @@ function StreamingCodeChunks({ code }: { code: string }) {
 }
 
 /**
- * Syntax-highlighted code block with copy button.
+ * Syntax-highlighted code block with a bottom copy button.
  * Used as the "source" view for mermaid blocks and for all non-mermaid code fences.
  *
  * Memoized: parent markdown re-renders (e.g. streaming updates elsewhere in
@@ -439,15 +439,7 @@ export const CodeBlock = memo(function CodeBlock({ code, lang, headerAction, isS
     <div className="markdown-code-block">
       <div className="markdown-code-header">
         <span className="markdown-code-lang">{lang || "text"}</span>
-        <div className="markdown-code-actions">
-          {headerAction}
-          <button
-            onClick={copy}
-            className="markdown-code-action"
-          >
-            {copied ? t("i18n.copied") : t("i18n.copy")}
-          </button>
-        </div>
+        {headerAction && <div className="markdown-code-actions">{headerAction}</div>}
       </div>
       {isStreaming ? (
         <pre
@@ -487,6 +479,11 @@ export const CodeBlock = memo(function CodeBlock({ code, lang, headerAction, isS
           {code}
         </SyntaxHighlighter>
       )}
+      <div className="markdown-code-footer">
+        <button type="button" onClick={copy} className="markdown-code-action">
+          {copied ? t("i18n.copied") : t("i18n.copy")}
+        </button>
+      </div>
     </div>
   );
 });

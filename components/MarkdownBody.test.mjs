@@ -111,9 +111,11 @@ test("keeps local file markdown links in the app", () => {
   const relativeHtml = renderMarkdown("[file](components/MarkdownBody.tsx)");
   const fileUrlHtml = renderMarkdown("[report](file:///home/me/project/report.html)");
 
-  assert.match(relativeHtml, /<a href="components\/MarkdownBody\.tsx">file<\/a>/);
+  assert.match(relativeHtml, /<a href="components\/MarkdownBody\.tsx" title="Open in the right panel">file<\/a>/);
+  assert.match(relativeHtml, /<button[^>]*title="Show in the local file manager"[^>]*aria-label="Show in the local file manager"/);
   assert.doesNotMatch(relativeHtml, /target=|rel=|\snode=/);
-  assert.match(fileUrlHtml, /<a href="file:\/\/\/home\/me\/project\/report\.html">report<\/a>/);
+  assert.match(fileUrlHtml, /<a href="file:\/\/\/home\/me\/project\/report\.html" title="Open in the right panel">report<\/a>/);
+  assert.match(fileUrlHtml, /title="Show in the local file manager"/);
   assert.doesNotMatch(fileUrlHtml, /target=|rel=|\snode=/);
 });
 

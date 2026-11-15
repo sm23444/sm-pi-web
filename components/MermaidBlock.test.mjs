@@ -84,6 +84,21 @@ function shownCode(html) {
 
 const wrapSample = "const x = 1;\n    indented(\"https://example.invalid/a/b/c\");\n\nlast();";
 
+test("code fences keep only a bottom copy control outside the entire code in streaming and completed views", () => {
+  const code = "    indented first line\n" + "long-unbroken-token".repeat(200) + "\nlast line";
+  for (const isStreaming of [false, true]) {
+    const html = renderCode({ code, lang: "text", isStreaming });
+    assert.equal((html.match(/class="markdown-code-action"/g) ?? []).length, 1);
+    assert.match(html, /<div class="markdown-code-header"><span class="markdown-code-lang">text<\/span><\/div>/);
+    assert.match(html, /<\/pre><div class="markdown-code-footer"><button type="button" class="markdown-code-action">Copy<\/button><\/div>/);
+    assert.equal(shownCode(html), code);
+  }
+  const mermaid = renderMermaid({ code: mermaidSrc });
+  assert.match(mermaid, /markdown-code-header[\s\S]*>Preview<\/button>/);
+  assert.match(mermaid, /markdown-code-footer/);
+  assert.equal((mermaid.match(/>Copy<\/button>/g) ?? []).length, 1);
+});
+
 test("CodeBlock renders the same numbered lines without tokens until the Prism languages load", () => {
   const html = renderCode({ code: "const x = 1;\nlet y = 2;", lang: "javascript" });
 

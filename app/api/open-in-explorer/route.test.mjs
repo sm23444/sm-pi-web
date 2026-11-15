@@ -25,6 +25,14 @@ function open(cwd, host = "localhost:30141") {
   }));
 }
 
+function reveal(path, host = "localhost:30141") {
+  return POST(new Request("http://localhost/api/open-in-explorer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Host: host },
+    body: JSON.stringify({ path }),
+  }));
+}
+
 test("rejects a path outside the allowed roots before looking at it", async (t) => {
   const outside = await mkdtemp(path.join(os.tmpdir(), "pi-web-open-in-explorer-outside-"));
   t.after(() => rm(outside, { recursive: true, force: true }));
@@ -34,6 +42,12 @@ test("rejects a path outside the allowed roots before looking at it", async (t) 
     const response = await open(cwd);
     assert.equal(response.status, 403);
     assert.deepEqual(await response.json(), { error: "access-denied" });
+  }
+  assert.equal((await reveal(outside)).status, 400, "a local path can be inspected outside the session root, but only files are revealed");
+  for (const file of [path.join(outside, "secret.txt"), path.join(outside, "missing.txt")]) {
+    const response = await reveal(file);
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not-found" });
   }
 });
 

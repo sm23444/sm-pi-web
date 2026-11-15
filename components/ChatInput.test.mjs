@@ -970,6 +970,25 @@ test("rekey keeps a synchronously restored draft when React state is still empty
   clearDraft(sessionKey);
 });
 
+test("a stuck upstream reports that Stop was requested and keeps the Stop control available", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(
+      I18nProvider,
+      null,
+      React.createElement(ChatInput, {
+        onSend() {},
+        onAbort() {},
+        isStreaming: true,
+        stopRequested: true,
+      }),
+    ),
+  );
+
+  assert.match(html, /role="status"/);
+  assert.match(html, /Stop requested\. Waiting for the current request to end/);
+  assert.match(html, /aria-label="Stop agent"|>Stop<\/button>/);
+});
+
 test("renders compact errors above the input as a wrapping alert", () => {
   const error = "Compaction failed: OpenAI API error (403): <html>request forbidden</html>";
   const html = renderToStaticMarkup(

@@ -22,7 +22,8 @@
     "ios_saf 16.2"
   ],
   "bin": {
-    "pi-web": "bin/pi-web.js"
+    "pi-web": "bin/pi-web.js",
+    "pi-web-tray": "bin/pi-web-tray.js"
   },
   "files": [
     "bin",
@@ -31,6 +32,8 @@
     "!.next/dev",
     "!.next/**/*.js.map",
     "public",
+    "scripts/windows",
+    "docs/windows-tray.md",
     "next.config.ts",
     "package.json"
   ],
@@ -38,9 +41,14 @@
     "postinstall": "node bin/prepare-terminal.js",
     "dev": "next dev -H 127.0.0.1 -p 30141",
     "dev:lan": "next dev -H 0.0.0.0 -p 30141",
-    "build": "next build --webpack",
+    "build": "node bin/next-build.js",
     "start": "next start -H 127.0.0.1 -p 30141",
     "start:lan": "next start -H 0.0.0.0 -p 30141",
+    "tray:install": "node bin/pi-web-tray.js install",
+    "tray:start": "node bin/pi-web-tray.js start",
+    "tray:stop": "node bin/pi-web-tray.js stop",
+    "tray:status": "node bin/pi-web-tray.js status",
+    "tray:uninstall": "node bin/pi-web-tray.js uninstall",
     "lint": "eslint .",
     "test:terminal": "node e2e/terminal.mjs",
     "test:e2e": "node e2e/run.mjs",

@@ -469,6 +469,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [streamingStore] = useState(createStreamingStore);
   const dispatch = streamingStore.dispatch;
   const [agentRunning, setAgentRunning] = useState(false);
+  const [stopRequested, setStopRequested] = useState(false);
   const [bashRunning, setBashRunning] = useState(false);
   const [pendingBash, setPendingBash] = useState<PendingBash | null>(null);
   const [modelNames, setModelNames] = useState<Record<string, string>>({});
@@ -1597,6 +1598,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const wasRunning = agentRunningRef.current;
     agentRunningRef.current = false;
     setAgentRunning(false);
+    setStopRequested(false);
     setAgentPhase(null);
     setRetryInfo(null);
     setActiveToolResults(new Map());
@@ -2517,6 +2519,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       }
       return;
     }
+    setStopRequested(true);
     try {
       // Stop takes the queued messages back for the composer, as Esc does in pi's TUI,
       // with the prompts parked behind a compaction (and their images), as Recall does.
@@ -2525,9 +2528,11 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       if (recalled) setQueuedMessages({ steering: [], followUp: [] });
       restoreRecalledPrompts(recalled);
     } catch (e) {
+      setStopRequested(false);
       console.error("Failed to abort:", e);
+      addNotice({ type: "error", message: e instanceof Error ? e.message : String(e) });
     }
-  }, [restoreRecalledPrompts]);
+  }, [addNotice, restoreRecalledPrompts]);
 
   /** `draft` is what the new session's composer starts with: the forked message, as pi's /fork leaves it in the editor. */
   const handleFork = useCallback(async (entryId: string, draft?: ChatDraft) => {
@@ -3611,7 +3616,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   return {
     // State
     data, loading, error, activeLeafId, messages, activeToolResults, toolClocks, entryIds, messageKeys, historyCursor, hasEarlierMessages, earlierTurnCount, streamingStore,
-    agentRunning, modelNames, modelList, modelError, missingCwd, modelScopeWarnings, isModelScopeActive, allModelList, modelThinkingLevels, modelThinkingLevelMaps, newSessionModel, toolPreset, thinkingLevel,
+    agentRunning, stopRequested, modelNames, modelList, modelError, missingCwd, modelScopeWarnings, isModelScopeActive, allModelList, modelThinkingLevels, modelThinkingLevelMaps, newSessionModel, toolPreset, thinkingLevel,
     retryInfo, contextUsage, systemPrompt, forkingEntryId,
     isCompacting, compactError, compactResult, currentModel, displayModel, modelSwitching, sessionStats, autoCompactionEnabled,
     slashCommands, slashCommandsLoading, queuedMessages,

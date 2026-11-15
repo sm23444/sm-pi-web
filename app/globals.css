@@ -1268,6 +1268,36 @@ pre, code {
   text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .markdown-body a:hover { text-decoration-color: var(--accent); }
+.markdown-local-file-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.markdown-open-in-file-manager {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-muted);
+  vertical-align: middle;
+  cursor: pointer;
+  opacity: 0;
+}
+.markdown-local-file-link:hover .markdown-open-in-file-manager,
+.markdown-open-in-file-manager:focus-visible {
+  opacity: 1;
+}
+.markdown-open-in-file-manager:hover {
+  background: var(--bg-subtle);
+  color: var(--accent);
+}
+@media (hover: none) {
+  .markdown-open-in-file-manager { opacity: 1; }
+}
 .markdown-body a[role="link"] { cursor: pointer; }
 .markdown-body img {
   display: block;
@@ -1602,6 +1632,13 @@ pre, code {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+}
+.markdown-code-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 5px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel);
 }
 .markdown-code-lang {
   color: var(--text-muted);

@@ -1,3 +1,4 @@
+import { dirname } from "path";
 import { spawn } from "child_process";
 import { isIP } from "net";
 
@@ -24,6 +25,17 @@ export function fileManagerCommand(
 ): { command: string; args: string[] } | null {
   const command = FILE_MANAGER_BY_PLATFORM.get(platform);
   return command ? { command, args: [target] } : null;
+}
+
+/** Builds the command that selects a file in the OS file manager. */
+export function revealFileManagerCommand(
+  platform: string,
+  target: string,
+): { command: string; args: string[] } | null {
+  if (platform === "win32") return { command: "explorer.exe", args: [`/select,${target}`] };
+  if (platform === "darwin") return { command: "open", args: ["-R", target] };
+  if (platform === "linux") return { command: "xdg-open", args: [dirname(target)] };
+  return null;
 }
 
 /**
@@ -64,9 +76,22 @@ export function launchFileManager(
 ): Promise<void> {
   const spec = fileManagerCommand(platform, target);
   if (!spec) return Promise.reject(new Error(`Unsupported platform: ${platform}`));
+  return spawnDetached(spec.command, spec.args);
+}
+
+/** Reveals a file in the OS file manager, or opens its parent directory on Linux. */
+export function revealFileInFileManager(
+  target: string,
+  platform: string = process.platform,
+): Promise<void> {
+  const spec = revealFileManagerCommand(platform, target);
+  if (!spec) return Promise.reject(new Error(`Unsupported platform: ${platform}`));
+  return spawnDetached(spec.command, spec.args);
+}
+
+function spawnDetached(command: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(spec.command, spec.args, { detached: true, stdio: "ignore" });
-    // explorer.exe can exit with code 1 even on success, so only a failed spawn counts.
+    const child = spawn(command, args, { detached: true, stdio: "ignore" });
     child.once("error", reject);
     child.once("spawn", () => {
       child.unref();

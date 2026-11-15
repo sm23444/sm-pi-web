@@ -20,6 +20,8 @@ const { getHelpText, parseCommandLine } = require("./pi-web-options");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { getNextNodeArgs } = require("./pi-web-node-args");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const { createWindowsShellEnvironment } = require("./windows-shell-env");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { wireChildProcessLifecycle } = require("./process-lifecycle");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { rotatePreviewSecrets, getRotationWarning } = require("./rotate-preview-secrets");
@@ -125,8 +127,9 @@ function startServer({ port, hostname, openBrowser }) {
   // and path-with-spaces problems on Windows when shell: true is used.
   const child = spawn(process.execPath, getNextNodeArgs(nextBin, nextArgs), {
     cwd: pkgDir,
+    windowsHide: true,
     stdio: ["inherit", "pipe", "inherit"],
-    env: { ...process.env, PI_WEB_HOSTNAME: hostname },
+    env: createWindowsShellEnvironment({ ...process.env, PI_WEB_HOSTNAME: hostname }),
   });
   wireChildProcessLifecycle(child);
 

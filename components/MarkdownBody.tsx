@@ -12,6 +12,7 @@ import { parseFenceBlock, splitMarkdownBlocks } from "@/lib/markdown-blocks";
 import { ImagePreview } from "./ImagePreview";
 import { MermaidBlock, CodeBlock } from "./MermaidBlock";
 import { SvgBlock } from "./SvgBlock";
+import { FolderIcon } from "./SidebarIcons";
 
 const MarkdownLinkContext = createContext(false);
 
@@ -119,6 +120,8 @@ function renderFence(lang: string, code: string, isStreaming: boolean | undefine
 }
 
 export const MarkdownBody = memo(function MarkdownBody({ children, className, isStreaming, cwd, onOpenFile, onNavigateLink, keepLineBreaks, keepTextLayout }: MarkdownBodyProps) {
+  const { t } = useI18n();
+  const [fileManagerError, setFileManagerError] = useState(false);
   const normalizedMarkdown = useMemo(() => normalizeDisplayMath(children), [children]);
   // A streaming reply grows by a few characters per chunk; parsing all of it
   // each time made a long reply quadratic. Its finished blocks keep their
@@ -192,9 +195,29 @@ export const MarkdownBody = memo(function MarkdownBody({ children, className, is
 
       return (
         <MarkdownLinkContext.Provider value={true}>
-          <a href={href} {...props} onClick={handleClick}>
-            {children}
-          </a>
+          <span className="markdown-local-file-link">
+            <a href={href} {...props} title={[t("files.openInRightPanel"), props.title].filter(Boolean).join(" - ")} onClick={handleClick}>
+              {children}
+            </a>
+            <button
+              type="button"
+              className="markdown-open-in-file-manager"
+              title={fileManagerError ? t("files.openInFileManagerFailed") : t("files.showInFileManager")}
+              aria-label={fileManagerError ? t("files.openInFileManagerFailed") : t("files.showInFileManager")}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setFileManagerError(false);
+                void fetch("/api/open-in-explorer", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ path: filePath }),
+                }).then((response) => setFileManagerError(!response.ok)).catch(() => setFileManagerError(true));
+              }}
+            >
+              <FolderIcon size={14} />
+            </button>
+          </span>
         </MarkdownLinkContext.Provider>
       );
     },
@@ -224,7 +247,7 @@ export const MarkdownBody = memo(function MarkdownBody({ children, className, is
         </div>
       );
     },
-  }), [cwd, isStreaming, onOpenFile, onNavigateLink]);
+  }), [cwd, fileManagerError, isStreaming, onOpenFile, onNavigateLink, t]);
 
   return (
     <div className={["markdown-body", className].filter(Boolean).join(" ")}>

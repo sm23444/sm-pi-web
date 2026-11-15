@@ -223,6 +223,8 @@ interface Props {
   turnDurationMs?: number;
   /** Running tool calls' clocks, for the cards still waiting for their result message. */
   toolClocks?: ToolClocks;
+  /** The caller renders a turn summary instead of this response's usage and duration footer. */
+  hideUsage?: boolean;
   onCompact?: () => void;
   isCompacting?: boolean;
   compactError?: string | null;
@@ -293,12 +295,12 @@ function haveSameRelevantToolEntries<T>(
   return true;
 }
 
-export const MessageView = memo(function MessageView({ message, isStreaming, toolResults, toolClocks, modelNames, cwd, onOpenFile, onOpenSubagent, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, onCompact, isCompacting, compactError }: Props) {
+export const MessageView = memo(function MessageView({ message, isStreaming, toolResults, toolClocks, modelNames, cwd, onOpenFile, onOpenSubagent, entryId, searchBlock, onFork, forking, onEditContent, onCancelEdit, isEditing, showTimestamp, prevTimestamp, sessionId, writtenFiles, turnDurationMs, hideUsage, onCompact, isCompacting, compactError }: Props) {
   if (message.role === "user") {
     return <UserMessageView message={message as UserMessage} cwd={cwd} onOpenFile={onOpenFile} entryId={entryId} onFork={onFork} forking={forking} onEditContent={onEditContent} onCancelEdit={onCancelEdit} isEditing={isEditing} />;
   }
   if (message.role === "assistant") {
-    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} toolResults={toolResults} toolClocks={toolClocks} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} />;
+    return <AssistantMessageView message={message as AssistantMessage} isStreaming={isStreaming} toolResults={toolResults} toolClocks={toolClocks} modelNames={modelNames} cwd={cwd} onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent} showTimestamp={showTimestamp} prevTimestamp={prevTimestamp} sessionId={sessionId} entryId={entryId} searchBlock={searchBlock} writtenFiles={writtenFiles} turnDurationMs={turnDurationMs} hideUsage={hideUsage} onCompact={onCompact} isCompacting={isCompacting} compactError={compactError} />;
   }
   if (message.role === "toolResult") {
     // Rendered inline under its toolCall — skip standalone rendering if paired
@@ -334,6 +336,7 @@ export const MessageView = memo(function MessageView({ message, isStreaming, too
     && prev.prevTimestamp === next.prevTimestamp
     && prev.writtenFiles === next.writtenFiles
     && prev.turnDurationMs === next.turnDurationMs
+    && prev.hideUsage === next.hideUsage
     && prev.sessionId === next.sessionId
     && prev.onCompact === next.onCompact
     && prev.isCompacting === next.isCompacting
@@ -652,28 +655,40 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forking, o
   );
 }
 
-export function AssistantMessageHeader({ modelName, estimatedTokens = 0, tps = null }: {
+export function AssistantMessageHeader({ modelName, estimatedTokens = 0, tps = null, outputTokens, durationMs }: {
   modelName?: string;
   estimatedTokens?: number;
   tps?: number | null;
+  /** Provider-reported output usage of a completed response; zero is valid. */
+  outputTokens?: number;
+  /** The completed request's recorded duration, including the first-token wait. */
+  durationMs?: number;
 }) {
   const { t } = useI18n();
-  const bg = tps !== null ? (tps >= 50 ? "#53b3cb" : tps >= 30 ? "#9bc53d" : tps >= 15 ? "#f9c22e" : "#e01a4f") : undefined;
+  const actualTokens = typeof outputTokens === "number" && Number.isFinite(outputTokens) && outputTokens >= 0 ? outputTokens : null;
+  const tokens = actualTokens ?? (Number.isFinite(estimatedTokens) && estimatedTokens > 0 ? estimatedTokens : null);
+  const requestRate = actualTokens !== null && typeof durationMs === "number" && Number.isFinite(durationMs) && durationMs > 0
+    ? actualTokens / (durationMs / 1000)
+    : null;
+  const candidateRate = actualTokens !== null ? requestRate : tps;
+  const rate = typeof candidateRate === "number" && Number.isFinite(candidateRate) && candidateRate >= 0 ? candidateRate : null;
+  const bg = rate !== null ? (rate >= 50 ? "#53b3cb" : rate >= 30 ? "#9bc53d" : rate >= 15 ? "#f9c22e" : "#e01a4f") : undefined;
   return (
-    <div style={{ fontSize: 11, lineHeight: 1.5, minHeight: "calc(1.5em + 2px)", color: "var(--text-dim)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
+    <div style={{ fontSize: 11, lineHeight: 1.5, minHeight: "calc(1.5em + 2px)", minWidth: 0, color: "var(--text-dim)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
       {modelName && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{modelName}</span>}
-      {estimatedTokens > 0 && (
-        <span style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, whiteSpace: "nowrap", color: "var(--text)" }} title={t("i18n.estimatedTokens")}>
-          <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 11, fontWeight: 400 }}>
+      {tokens !== null && (
+        <span style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0, maxWidth: actualTokens !== null ? "calc(100% - 6px)" : undefined, flexShrink: 0, flexWrap: actualTokens !== null ? "wrap" : "nowrap", color: "var(--text)" }}>
+          <span title={t(actualTokens !== null ? "i18n.outputTokens" : "i18n.estimatedTokens")} style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0, whiteSpace: "nowrap", fontSize: 11, fontWeight: 400 }}>
+            {actualTokens === null && <span aria-hidden="true">≈</span>}
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="5" y1="1.5" x2="5" y2="8.5" /><polyline points="2 6 5 8.5 8 6" />
             </svg>
-            <span>{estimatedTokens}</span>
+            {/* Both minimum widths leave a pixel for per-glyph rounding at the widest value. */}
+            <span style={{ minWidth: "calc(6ch + 1px)" }}>{tokens}</span>
           </span>
-          {tps !== null && (
-            // Room for `99.9 t/s` plus a pixel of glyph rounding; a faster rate widens it.
-            <span style={{ marginLeft: 6, padding: "1px 6px", minWidth: "calc(8ch + 1px)", boxSizing: "content-box", textAlign: "center", borderRadius: 4, background: bg, color: "#fff", fontSize: 11, fontWeight: 400 }}>
-              {tps.toFixed(1)} t/s
+          {rate !== null && (
+            <span title={actualTokens !== null ? t("i18n.requestAverageTpsDescription") : t("i18n.estimatedTokens")} style={{ marginLeft: 6, padding: "1px 6px", minWidth: "calc(9ch + 1px)", maxWidth: actualTokens !== null ? "calc(100% - 18px)" : undefined, whiteSpace: actualTokens !== null ? "normal" : "nowrap", overflowWrap: "anywhere", boxSizing: "content-box", textAlign: "center", borderRadius: 4, background: bg, color: "#fff", fontSize: 11, fontWeight: 400 }}>
+              {actualTokens !== null ? t("i18n.requestAverageTps", { rate: rate.toFixed(1) }) : <>{rate.toFixed(1)} t/s</>}
             </span>
           )}
         </span>
@@ -698,6 +713,7 @@ function AssistantMessageView({
   searchBlock,
   writtenFiles,
   turnDurationMs,
+  hideUsage,
   onCompact,
   isCompacting,
   compactError,
@@ -717,6 +733,7 @@ function AssistantMessageView({
   searchBlock?: AssistantContentBlock;
   writtenFiles?: WrittenFile[];
   turnDurationMs?: number;
+  hideUsage?: boolean;
   onCompact?: () => void;
   isCompacting?: boolean;
   compactError?: string | null;
@@ -795,10 +812,10 @@ function AssistantMessageView({
     .map((b) => b.text)
     .join("\n");
 
-  const stats = message.usage ? formatUsage(message.usage) : [];
+  const stats = !hideUsage && message.usage ? formatUsage(message.usage) : [];
   // A stop leads the line it ended on: "Stopped · ↑1.2k ↓567 · 12s".
   if (aborted) stats.unshift({ text: t("chat.operationAborted") }, ...(stats.length > 0 ? [{ text: "·" }] : []));
-  if (turnDurationMs !== undefined) {
+  if (!hideUsage && turnDurationMs !== undefined) {
     if (stats.length > 0) stats.push({ text: "·" });
     const time = formatTurnDuration(turnDurationMs);
     stats.push(formatDurationPart(t("chat.turnDuration", { time }), time));
@@ -878,6 +895,8 @@ function AssistantMessageView({
         modelName={message.provider ? getModelDisplayName(message.provider, message.model, modelNames) : undefined}
         estimatedTokens={isStreaming ? Math.round(estimatedTokens) : 0}
         tps={isStreaming ? tps : null}
+        outputTokens={isStreaming ? undefined : message.usage?.output}
+        durationMs={isStreaming ? undefined : message.durationMs}
       />
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
