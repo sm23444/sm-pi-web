@@ -8,21 +8,46 @@ const snapshotRoot = process.env.USERPROFILE
 const readlink = fs.readlink;
 
 if (snapshotRoot) {
+  const isSnapshotPath = (target) =>
+    path.resolve(target).toLowerCase().startsWith(snapshotRoot);
+  const notALinkError = () =>
+    Object.assign(new Error("Path is not a symbolic link"), { code: "EINVAL" });
+
   fs.readlink = function (target, callback) {
     return readlink.call(this, target, (error, link) => {
-      if (
-        error?.code !== "EPERM"
-        || !path.resolve(target).toLowerCase().startsWith(snapshotRoot)
-      ) {
+      if (error?.code !== "EPERM" || !isSnapshotPath(target)) {
         return callback(error, link);
       }
 
       fs.lstat(target, (statError, stats) => {
         if (statError || stats.isSymbolicLink()) return callback(error);
-        const notALink = Object.assign(new Error("Path is not a symbolic link"), { code: "EINVAL" });
-        callback(notALink);
+        callback(notALinkError());
       });
     });
+  };
+
+  const readlinkSync = fs.readlinkSync;
+  fs.readlinkSync = function (target, options) {
+    try {
+      return readlinkSync.call(this, target, options);
+    } catch (error) {
+      if (error?.code !== "EPERM" || !isSnapshotPath(target)) throw error;
+      const stats = fs.lstatSync(target);
+      if (stats.isSymbolicLink()) throw error;
+      throw notALinkError();
+    }
+  };
+
+  const readlinkPromise = fs.promises.readlink;
+  fs.promises.readlink = async function (target, options) {
+    try {
+      return await readlinkPromise.call(this, target, options);
+    } catch (error) {
+      if (error?.code !== "EPERM" || !isSnapshotPath(target)) throw error;
+      const stats = await fs.promises.lstat(target);
+      if (stats.isSymbolicLink()) throw error;
+      throw notALinkError();
+    }
   };
 }
 
