@@ -6,7 +6,6 @@ export const dynamic = "force-dynamic";
 interface SubscribeRequestBody {
   subscription?: Partial<PushSubscriptionRecord>;
   locale?: string;
-  nativeDesktop?: boolean;
 }
 
 function isValidSubscription(subscription: Partial<PushSubscriptionRecord> | undefined): subscription is PushSubscriptionRecord {
@@ -37,7 +36,6 @@ export async function POST(req: Request): Promise<Response> {
     endpoint: body.subscription.endpoint,
     keys: body.subscription.keys,
     locale,
-    nativeDesktop: body.nativeDesktop === true,
   });
   return Response.json({ ok: true });
 }

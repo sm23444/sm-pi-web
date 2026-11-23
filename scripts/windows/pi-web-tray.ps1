@@ -240,7 +240,6 @@ function Show-Tray {
         [Windows.Forms.Application]::EnableVisualStyles()
         $script:Context = New-Object Windows.Forms.ApplicationContext
         $script:Notify = New-Object Windows.Forms.NotifyIcon
-        $script:DesktopNotificationForms = @()
         $iconPath = Join-Path $PSScriptRoot 'pi-web-tray.ico'
         $customIcon = Test-Path -LiteralPath $iconPath
         $trayIcon = if ($customIcon) { New-Object Drawing.Icon($iconPath) } else { [Drawing.SystemIcons]::Application }
@@ -289,7 +288,6 @@ function Show-Tray {
         } finally {
             $timer.Stop(); $timer.Dispose()
             $script:Notify.Visible = $false; $script:Notify.Dispose(); $menu.Dispose(); $script:Context.Dispose()
-            foreach ($notification in @($script:DesktopNotificationForms)) { if ($notification -and !$notification.IsDisposed) { $notification.Close(); $notification.Dispose() } }
             Remove-Item -LiteralPath $script:HeartbeatPath -Force -ErrorAction SilentlyContinue
             if ($customIcon) { $trayIcon.Dispose() }
         }
@@ -304,188 +302,8 @@ function Update-Heartbeat {
     [IO.File]::WriteAllText($script:HeartbeatPath, [DateTime]::UtcNow.ToString('o'))
 }
 
-function Show-DesktopNotification([string]$File) {
-    $form = $null
-    $timer = $null
-    $iconImage = $null
-    try {
-        $payload = [IO.File]::ReadAllText($File, [Text.Encoding]::UTF8) | ConvertFrom-Json
-        foreach ($key in @('title', 'sessionId', 'status', 'detail', 'view', 'later', 'now', 'url')) {
-            if ($payload.$key -isnot [string] -or !$payload.$key) { throw '桌面通知内容无效。' }
-        }
-        $target = [Uri]$payload.url
-        if ($target.Scheme -ne 'http' -or !($target.Host -eq 'localhost' -or $target.Host -eq '::1' -or $target.Host -match '^127\.')) {
-            throw '通知链接必须指向本机 Pi Web。'
-        }
-
-        $form = New-Object Windows.Forms.Form
-        $form.Text = 'Pi Web'
-        $form.FormBorderStyle = [Windows.Forms.FormBorderStyle]::None
-        $form.StartPosition = [Windows.Forms.FormStartPosition]::Manual
-        $form.Size = New-Object Drawing.Size(468, 238)
-        $form.BackColor = [Drawing.Color]::White
-        $form.TopMost = $true
-        $form.ShowInTaskbar = $false
-        $form.AutoScaleMode = [Windows.Forms.AutoScaleMode]::Dpi
-        $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-        $form.Location = New-Object Drawing.Point([Math]::Max($area.Left + 12, $area.Right - $form.Width - 22), [Math]::Max($area.Top + 12, $area.Bottom - $form.Height - 20))
-
-        $header = New-Object Windows.Forms.Panel
-        $header.Location = New-Object Drawing.Point(0, 0)
-        $header.Size = New-Object Drawing.Size(468, 62)
-        $form.Controls.Add($header)
-
-        $iconPath = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'public\icons\icon-192.png'
-        if (Test-Path -LiteralPath $iconPath) {
-            $iconImage = [Drawing.Image]::FromFile($iconPath)
-            $picture = New-Object Windows.Forms.PictureBox
-            $picture.Location = New-Object Drawing.Point(17, 14)
-            $picture.Size = New-Object Drawing.Size(34, 34)
-            $picture.SizeMode = [Windows.Forms.PictureBoxSizeMode]::Zoom
-            $picture.Image = $iconImage
-            $header.Controls.Add($picture)
-        }
-
-        $brand = New-Object Windows.Forms.Label
-        $brand.Text = 'Pi Web'
-        $brand.Location = New-Object Drawing.Point(62, 21)
-        $brand.Size = New-Object Drawing.Size(56, 22)
-        $brand.Font = New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)
-        $brand.ForeColor = [Drawing.Color]::FromArgb(39, 59, 57)
-        $header.Controls.Add($brand)
-
-        $time = New-Object Windows.Forms.Label
-        $time.Text = '·  ' + $payload.now
-        $time.Location = New-Object Drawing.Point(119, 22)
-        $time.Size = New-Object Drawing.Size(90, 20)
-        $time.Font = New-Object Drawing.Font('Segoe UI', 9)
-        $time.ForeColor = [Drawing.Color]::FromArgb(117, 129, 126)
-        $header.Controls.Add($time)
-
-        $close = New-Object Windows.Forms.Button
-        $close.Text = '×'
-        $close.Location = New-Object Drawing.Point(425, 14)
-        $close.Size = New-Object Drawing.Size(30, 30)
-        $close.FlatStyle = [Windows.Forms.FlatStyle]::Flat
-        $close.FlatAppearance.BorderSize = 0
-        $close.BackColor = [Drawing.Color]::White
-        $close.Font = New-Object Drawing.Font('Segoe UI', 15)
-        $close.Add_Click({ $this.FindForm().Close() })
-        $header.Controls.Add($close)
-
-        $divider = New-Object Windows.Forms.Panel
-        $divider.Location = New-Object Drawing.Point(0, 61)
-        $divider.Size = New-Object Drawing.Size(468, 1)
-        $divider.BackColor = [Drawing.Color]::FromArgb(237, 240, 239)
-        $form.Controls.Add($divider)
-
-        $check = New-Object Windows.Forms.Label
-        $check.Text = '✓'
-        $check.Location = New-Object Drawing.Point(20, 76)
-        $check.Size = New-Object Drawing.Size(28, 28)
-        $check.TextAlign = [Drawing.ContentAlignment]::MiddleCenter
-        $check.BackColor = [Drawing.Color]::FromArgb(224, 242, 235)
-        $check.ForeColor = [Drawing.Color]::FromArgb(23, 115, 79)
-        $check.Font = New-Object Drawing.Font('Segoe UI Symbol', 13, [Drawing.FontStyle]::Bold)
-        $form.Controls.Add($check)
-
-        $status = New-Object Windows.Forms.Label
-        $status.Text = $payload.status
-        $status.Location = New-Object Drawing.Point(58, 77)
-        $status.Size = New-Object Drawing.Size(380, 28)
-        $status.Font = New-Object Drawing.Font('Segoe UI', 13, [Drawing.FontStyle]::Bold)
-        $status.ForeColor = [Drawing.Color]::FromArgb(29, 41, 39)
-        $form.Controls.Add($status)
-
-        $session = New-Object Windows.Forms.Label
-        $session.Text = $payload.title
-        $session.Location = New-Object Drawing.Point(58, 111)
-        $session.Size = New-Object Drawing.Size(380, 24)
-        $session.AutoEllipsis = $true
-        $session.Font = New-Object Drawing.Font('Segoe UI', 10)
-        $session.ForeColor = [Drawing.Color]::FromArgb(51, 65, 62)
-        $form.Controls.Add($session)
-
-        $detail = New-Object Windows.Forms.Label
-        $detail.Text = $payload.detail
-        $detail.Location = New-Object Drawing.Point(58, 135)
-        $detail.Size = New-Object Drawing.Size(380, 22)
-        $detail.Font = New-Object Drawing.Font('Segoe UI', 9)
-        $detail.ForeColor = [Drawing.Color]::FromArgb(117, 129, 126)
-        $form.Controls.Add($detail)
-
-        $view = New-Object Windows.Forms.Button
-        $view.Text = $payload.view
-        $view.Location = New-Object Drawing.Point(58, 169)
-        $view.Size = New-Object Drawing.Size(105, 34)
-        $view.FlatStyle = [Windows.Forms.FlatStyle]::Flat
-        $view.FlatAppearance.BorderSize = 0
-        $view.BackColor = [Drawing.Color]::FromArgb(33, 107, 92)
-        $view.ForeColor = [Drawing.Color]::White
-        $view.Font = New-Object Drawing.Font('Segoe UI', 9, [Drawing.FontStyle]::Bold)
-        $view.Tag = $payload.url
-        $view.Add_Click({
-            $window = $this.FindForm()
-            Start-Process -FilePath ([string]$this.Tag)
-            $window.Close()
-        })
-        $form.Controls.Add($view)
-
-        $later = New-Object Windows.Forms.Button
-        $later.Text = $payload.later
-        $later.Location = New-Object Drawing.Point(172, 169)
-        $later.Size = New-Object Drawing.Size(82, 34)
-        $later.FlatStyle = [Windows.Forms.FlatStyle]::Flat
-        $later.FlatAppearance.BorderColor = [Drawing.Color]::FromArgb(216, 224, 222)
-        $later.BackColor = [Drawing.Color]::White
-        $later.ForeColor = [Drawing.Color]::FromArgb(70, 84, 81)
-        $later.Font = New-Object Drawing.Font('Segoe UI', 9)
-        $later.Add_Click({ $this.FindForm().Close() })
-        $form.Controls.Add($later)
-
-        $trayLabel = New-Object Windows.Forms.Label
-        $trayLabel.Text = 'Pi Web Tray'
-        $trayLabel.Location = New-Object Drawing.Point(340, 178)
-        $trayLabel.Size = New-Object Drawing.Size(100, 20)
-        $trayLabel.TextAlign = [Drawing.ContentAlignment]::MiddleRight
-        $trayLabel.Font = New-Object Drawing.Font('Segoe UI', 8)
-        $trayLabel.ForeColor = [Drawing.Color]::FromArgb(138, 148, 145)
-        $form.Controls.Add($trayLabel)
-
-        $timer = New-Object Windows.Forms.Timer
-        $timer.Interval = 14000
-        $timer | Add-Member -NotePropertyName OwnerForm -NotePropertyValue $form
-        $timer.Add_Tick({ $this.Stop(); $this.OwnerForm.Close() })
-        $form.Tag = @{ Timer = $timer; IconImage = $iconImage }
-        $form.Add_Shown({ $this.Tag.Timer.Start() })
-        $form.Add_FormClosed({
-            $state = $this.Tag
-            $state.Timer.Stop()
-            $state.Timer.Dispose()
-            if ($state.IconImage) { $state.IconImage.Dispose() }
-        })
-        $form.Show()
-        $form.Activate()
-        Remove-Item -LiteralPath $File -Force -ErrorAction SilentlyContinue
-        $script:DesktopNotificationForms = @($script:DesktopNotificationForms | Where-Object { !$_.IsDisposed }) + @($form)
-    } catch {
-        if ($form -and !$form.IsDisposed) { $form.Dispose() }
-        if ($timer) { $timer.Dispose() }
-        if ($iconImage) { $iconImage.Dispose() }
-        Show-Notice ('桌面通知显示失败：' + $_.Exception.Message)
-    }
-}
-
-function Process-DesktopNotifications {
-    if (!(Test-Path -LiteralPath $script:NotificationPath)) { return }
-    foreach ($file in @(Get-ChildItem -LiteralPath $script:NotificationPath -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -First 3)) {
-        Show-DesktopNotification $file.FullName
-    }
-}
-
 function Update-Tray {
     Update-Heartbeat
-    Process-DesktopNotifications
     $owned = $null -ne (Get-OwnedProcess)
     $listening = Test-PortOccupied
     $script:Notify.Text = Get-TrayStatusText $owned $listening $script:Config.port
@@ -503,7 +321,6 @@ try {
     $script:StdoutPath = Join-Path (Split-Path $ConfigPath -Parent) 'pi-web-tray.stdout.log'
     $script:StderrPath = Join-Path (Split-Path $ConfigPath -Parent) 'pi-web-tray.stderr.log'
     $script:HeartbeatPath = Join-Path (Split-Path $ConfigPath -Parent) 'pi-web-tray-heartbeat'
-    $script:NotificationPath = Join-Path (Split-Path $ConfigPath -Parent) 'pi-web-notifications'
     $hash = [Security.Cryptography.SHA256]::Create()
     try { $key = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($script:ConfigPath.ToLowerInvariant()))).Replace('-', '') } finally { $hash.Dispose() }
     $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value

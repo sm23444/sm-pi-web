@@ -116,35 +116,17 @@ export function AppShell() {
   // Restore fonts even when Settings and the chat composer have not been opened.
   useFontPreferences();
   const { locale, t: translate } = useI18n();
-  const nativeDesktopNotificationsRef = useRef(false);
   const isMobile = useIsMobile();
   const isNarrowMobile = useIsNarrowMobile();
   useViewportHeight();
 
-  // Register local Windows pages for Pi Web's desktop bubble.
+  // Once the user has granted notification permission, register a Web Push
+  // subscription so the server can notify backgrounded PWAs (notably iOS,
+  // which suspends page JS and never receives the SSE completion event).
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      let nativeDesktop = false;
-      try {
-        const response = await fetch(`/api/desktop-notification?locale=${encodeURIComponent(locale)}`);
-        if (response.ok) {
-          const result = await response.json() as { nativeDesktop?: boolean };
-          nativeDesktop = result.nativeDesktop === true;
-        }
-      } catch {
-        // Browser notifications remain available when local desktop support is unknown.
-      }
-      if (cancelled) return;
-      nativeDesktopNotificationsRef.current = nativeDesktop;
-      if (!nativeDesktop && "Notification" in window && Notification.permission === "granted") {
-        void setupPushSubscription(locale, false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      nativeDesktopNotificationsRef.current = false;
-    };
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+    void setupPushSubscription(locale);
   }, [locale]);
   // Audio ownership lives here (not in ChatWindow) so the completion tone can
   // also fire for tasks finishing in a non-active workspace whose ChatWindow
@@ -1135,29 +1117,12 @@ export function AppShell() {
     title,
     body,
     tag,
-    desktopAttention = false,
   }: {
     targetSession: SessionInfo | null;
     title: string;
     body: string;
     tag?: string;
-    desktopAttention?: boolean;
   }) => {
-    if (nativeDesktopNotificationsRef.current) {
-      if (desktopAttention && targetSession) {
-        void fetch("/api/desktop-notification", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sessionId: targetSession.id,
-            sessionName: targetSession.name,
-            detail: body,
-            locale,
-          }),
-        }).catch(() => {});
-      }
-      return;
-    }
     if (!("Notification" in window)) return;
 
     const fire = () => {
@@ -1239,7 +1204,6 @@ export function AppShell() {
         ? translate("i18n.extensionInputNeeded")
         : request.title,
       tag: `pi-extension-ui:${request.id}`,
-      desktopAttention: true,
     });
   }, [deliverSessionNotification, selectedSession, translate]);
 
