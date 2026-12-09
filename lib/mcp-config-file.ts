@@ -13,6 +13,8 @@ import {
   projectMcpConfigCreatePath,
   readResolvedConfigFile,
 } from "./mcp-config-read";
+import { errorCode, errorMessage } from "./errors";
+import { isRecord } from "./is-record";
 
 // Pi Web's `mcp.json` writer (ADR 0006, "Writes"). The SDK's editors
 // (`dist/extensions/mcp/config.js` add/update/removeMcpServerConfig, which the
@@ -85,18 +87,6 @@ export class McpConfigWriteError extends Error {
 /** Tells a refused write by its brand, so a second copy of this module (hot reload, a test loader) still counts. */
 export function isMcpConfigWriteError(error: unknown): error is McpConfigWriteError {
   return typeof error === "object" && error !== null && (error as Record<symbol, unknown>)[WRITE_ERROR_BRAND] === true;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function errorCode(error: unknown): string | undefined {
-  return (error as NodeJS.ErrnoException | undefined)?.code;
 }
 
 // ---------------------------------------------------------------------------
@@ -189,8 +179,8 @@ export function serializeMcpConfig(document: Record<string, unknown>, originalTe
 /**
  * The document the SDK's editors read: `{}` for a missing file, else the
  * parsed text, which must be an object whose `mcpServers` is an object when
- * present. No byte-order mark is stripped, as the SDK strips none. A syntax
- * error never quotes the file (`jsonErrorMessage()`), which may hold secrets.
+ * present. A syntax error never quotes the file (`jsonErrorMessage()`), which
+ * may hold secrets.
  */
 export function parseMcpConfigDocument(text: string | undefined, path: string): Record<string, unknown> {
   let parsed: unknown;
@@ -364,7 +354,9 @@ export function editMcpConfigFile<T>(
       let text: string | undefined;
       let existingMode: number | undefined;
       if (read.ok) {
-        text = read.text;
+        // A leading byte-order mark is dropped, as the SDK's `editMcpServers()`
+        // drops it: neither parsed nor written back.
+        text = read.text.replace(/^\uFEFF/, "");
         existingMode = read.mode;
       } else if (read.code !== "ENOENT") {
         throw new McpConfigWriteError(read.reason, resolved.path, `${resolved.path}: ${read.error}`);
