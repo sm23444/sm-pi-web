@@ -4,6 +4,8 @@
 
 [pi 编程智能体](https://github.com/earendil-works/pi)的本地浏览器界面。Pi Web 与 pi 共用本机配置和会话文件，可在浏览器中查找和继续对话、运行智能体、配置模型与资源，并查看项目文件。
 
+这是基于 [agegr/pi-web](https://github.com/agegr/pi-web) 的个人 fork。下面的「本 Fork 部署」会安装本仓库的自定义版本；后面的 `npx @agegr/pi-web@latest` 则安装作者发布的上游版本，不包含本 Fork 的改动。
+
 **[在线体验演示 →](https://agegr.github.io/pi-web/)**：真实的 Pi Web 界面直接在浏览器里运行，带有示例会话、文件和模型。无需安装；回复都是预设内容，不会调用任何模型。
 
 中文微信群：请查看 [GitHub Discussions 帖子](https://github.com/agegr/pi-web/discussions/271)。
@@ -18,6 +20,46 @@
 - **Git worktree**：从侧边栏切换 checkout，同时把同一仓库不同 worktree 的会话归在一起。
 - **网页配置**：无需离开 Pi Web，即可管理 Provider 登录和 API Key、模型、模型测试、插件包及技能。
 - **英文、简体中文和繁体中文界面**：Pi Web 首次打开时跟随浏览器语言，也可在「设置 → 常规 → 语言」中切换语言。
+
+## 本 Fork 的改动和部署
+
+### 相比作者版的改动
+
+- **回复指标和本轮统计**：保留流式生成时的估算速度；回复完成后显示实际输出 token 和请求平均速度；每轮回复下方汇总时长、输入/输出 token、缓存用量及估算费用。相关界面在 `components/MessageView.tsx`、`components/ChatWindow.tsx` 和 `components/TurnUsageSummary.tsx`，统计逻辑在 `lib/turn-usage.ts`。
+- **代码块复制按钮**：复制按钮放在代码块底部，适用于普通代码块和 Mermaid 源码视图。相关界面在 `components/MarkdownBody.tsx` 和 `components/MermaidBlock.tsx`。
+- **Windows 桌面托盘**：提供桌面和开始菜单快捷方式、托盘图标、服务控制及登录后启动。实现位于 `bin/pi-web-tray.js` 和 `scripts/windows/`，安装步骤见[Windows 托盘说明](./windows-tray.md)。
+- **Windows 兼容修复**：启动器为服务配置实际使用的 Node.js 和 Git Bash 路径；生产构建兼容桌面快照目录中的普通文件。相关代码在 `bin/windows-shell-env.js` 和 `bin/next-build.js`。
+- **通知行为**：任务完成通知已恢复为作者上游的浏览器通知行为，没有保留此前的自定义通知方式。
+
+### Windows 从源码部署
+
+要求 Node.js 22.19.0 或更高版本。以下命令部署本 Fork 的 `integrate-upstream-v0.17` 分支，并使用 30142 端口；请按实际安装位置调整 Node 路径。
+
+```powershell
+git clone --branch integrate-upstream-v0.17 https://github.com/sm23444/sm-pi-web.git D:\sm-pi-web
+cd D:\sm-pi-web
+npm ci
+npm run build
+node .\bin\pi-web-tray.js install --port 30142 --node 'C:\Program Files\nodejs\node.exe'
+node .\bin\pi-web-tray.js start
+node .\bin\pi-web-tray.js status
+```
+
+安装命令会创建桌面和开始菜单快捷方式，并默认启用登录后启动；`start` 启动托盘和服务，`status` 确认服务是否由该托盘管理以及端口是否监听。部署后访问 [http://127.0.0.1:30142](http://127.0.0.1:30142)。若不需要托盘，可在构建后运行 `node .\bin\pi-web.js --no-open --port 30142`。
+
+### 更新本 Fork
+
+在仓库目录中运行以下命令，更新到该分支最新代码并重建服务：
+
+```powershell
+git pull --ff-only
+npm ci
+npm run build
+node .\bin\pi-web-tray.js restart
+node .\bin\pi-web-tray.js status
+```
+
+更新应在部署这套代码的 Windows 设备上执行。模型凭据、pi 会话和设置保存在各自设备的本地 agent 目录中，不会随源码仓库复制。更多指标计算和边界说明见[功能细节](./custom-features.md)。
 
 ## 快速开始
 
