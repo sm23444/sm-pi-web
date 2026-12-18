@@ -41,6 +41,14 @@ export interface ToolInfo {
   sourceInfo?: unknown;
 }
 
+/** pi's `navigateTree()` options: a branch summary's prompt and the label it is filed under. */
+export interface NavigateTreeOptions {
+  summarize?: boolean;
+  customInstructions?: string;
+  replaceInstructions?: boolean;
+  label?: string;
+}
+
 export interface NavigateTreeResult {
   editorText?: string;
   cancelled: boolean;
@@ -162,7 +170,9 @@ export interface AgentSessionLike {
   readonly modelRuntime: {
     getModel: (provider: string, modelId: string) => ModelLike | undefined;
     refresh: (options?: { allowNetwork?: boolean; providers?: string[]; signal?: AbortSignal }) => Promise<unknown>;
+    getAvailableSnapshot?: () => readonly { provider: string }[];
   };
+  readonly scopedModels?: readonly { model: { provider: string } }[];
   readonly sessionManager: SessionManager;
   readonly settingsManager: SettingsManager;
   /**
@@ -229,7 +239,7 @@ export interface AgentSessionLike {
   /** An auto-retry waiting out its backoff; optional because test sessions leave it out. */
   readonly isRetrying?: boolean;
   setModel(model: ModelLike): Promise<void>;
-  navigateTree(targetId: string, options?: { summarize?: boolean }): Promise<NavigateTreeResult>;
+  navigateTree(targetId: string, options?: NavigateTreeOptions): Promise<NavigateTreeResult>;
   setThinkingLevel(level: string): void;
   compact(customInstructions?: string): Promise<unknown>;
   setSessionName(name: string): void;

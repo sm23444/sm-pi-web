@@ -51,4 +51,4 @@ node bin/pi-web.js --no-open --port 30142
 
 The example uses port `30142` so it can run alongside an existing Pi Web on `30141`. If webpack reaches Node's default heap limit during compilation, run `node --max-old-space-size=8192 node_modules/next/dist/bin/next build --webpack` for that build. This sets memory for the build process only. Use the same Pi agent directory to browse existing sessions. Start a fresh conversation when comparing versions; simultaneous edits to one conversation from separate servers should be avoided.
 
-For a desktop shortcut, tray controls and login startup, see [Windows tray](windows-tray.md). Updates to this checkout come from this fork and require a rebuild; an upstream npm release does not contain these custom changes.
+For the native EXE, desktop shortcut and tray controls, see [Windows tray](windows-tray.md). Updates to this fork require a rebuild. Upstream releases omit these custom changes.
