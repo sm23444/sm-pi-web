@@ -512,7 +512,9 @@ test("shows a user message's HTML as the text typed, like pi's TUI", () => {
   assert.match(renderMarkdown("Use a <textarea> here\nand a button", { keepLineBreaks: true }), /<p>Use a &lt;textarea&gt; here<br\/>and a button<\/p>/);
   assert.match(renderMarkdown("<div>\n<b>hi</b>\n</div>\n\nafter", { keepLineBreaks: true }), /<p>&lt;div&gt;<br\/>&lt;b&gt;hi&lt;\/b&gt;<br\/>&lt;\/div&gt;<\/p>\n<p>after<\/p>/);
   assert.match(renderMarkdown("- item <script>a()</script>\n- <!-- note -->", { keepLineBreaks: true }), /<li>item &lt;script&gt;a\(\)&lt;\/script&gt;<\/li>\n<li>&lt;!-- note --&gt;<\/li>/);
-  assert.match(renderMarkdown("> <img src=x onerror=alert(1)>", { keepLineBreaks: true }), /<blockquote dir="auto">\n<p>&lt;img src=x onerror=alert\(1\)&gt;<\/p>\n<\/blockquote>/);
+  const quotedHtml = renderMarkdown("> <img src=x onerror=alert(1)>", { keepLineBreaks: true });
+  assert.match(quotedHtml, /<blockquote dir="auto">\n<p>&lt;img src=x onerror=alert\(1\)&gt;<\/p>/);
+  assert.match(quotedHtml, /class="[^"]*markdown-blockquote-copy/);
 
   // Markdown around it still renders; code keeps its own text; assistant text keeps rendering HTML.
   const mixed = renderMarkdown("**bold** <u>x</u> [link](https://example.com) `<b>`\n\n```html\n<p>code</p>\n```", { keepLineBreaks: true });
@@ -530,6 +532,13 @@ test("quotes, lists and tables take their own direction without flipping the mes
   // No word counting: the first strong character decides, so quoting a phrase never flips a sentence.
   assert.match(renderMarkdown("What does «خوش آمدید» mean?"), /<p>What does/);
   assert.match(renderMarkdown("- What does «خوش آمدید» mean?"), /<ul dir="auto">\n<li>What does/);
+});
+
+test("blockquote text gets a copy button", () => {
+  const html = renderMarkdown("> Run `git log -5 --format=fuller`\n> after setup.");
+  assert.equal((html.match(/markdown-blockquote-copy/g) ?? []).length, 1);
+  assert.match(html, /<button[^>]*>Copy<\/button>/);
+  assert.match(html, /Run <code[^>]*>git log -5 --format=fuller<\/code>/);
 });
 
 test("code and math use LTR inside mixed prose, including during streaming", () => {

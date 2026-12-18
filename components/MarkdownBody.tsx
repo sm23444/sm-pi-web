@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, Fragment, memo, useContext, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { createContext, Fragment, isValidElement, memo, useContext, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import type { Element, Root } from "hast";
 import { useI18n } from "@/hooks/useI18n";
@@ -90,6 +90,40 @@ function MathDisplay({ source, children }: { source: string; children: ReactNode
         {copied ? t("i18n.copied") : t("i18n.copy")}
       </button>
     </div>
+  );
+}
+
+function markdownTextContent(node: ReactNode): string {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(markdownTextContent).join("");
+  if (!isValidElement<{ children?: ReactNode }>(node)) return "";
+  const tag = typeof node.type === "string" ? node.type : "";
+  const text = markdownTextContent(node.props.children);
+  if (tag === "br") return "\n";
+  if (tag === "p" || tag === "li" || tag === "pre" || tag === "div") return text + "\n";
+  return text;
+}
+
+function CopyableBlockquote({ children, ...props }: ComponentProps<"blockquote">) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const source = useMemo(() => markdownTextContent(children).replace(/\n{3,}/g, "\n\n").trim(), [children]);
+  const copy = () => {
+    copyText(source).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }, () => {});
+  };
+  return (
+    <blockquote {...props}>
+      {children}
+      <div className="markdown-blockquote-footer">
+        <button type="button" onClick={copy} className="markdown-code-action markdown-blockquote-copy">
+          {copied ? t("i18n.copied") : t("i18n.copy")}
+        </button>
+      </div>
+    </blockquote>
   );
 }
 
@@ -275,6 +309,10 @@ export const MarkdownBody = memo(function MarkdownBody({ children, className, is
       const source = node?.properties?.dataMathSource;
       if (typeof source === "string") return <MathDisplay source={source}>{children}</MathDisplay>;
       return <div {...props}>{children}</div>;
+    },
+    blockquote({ children, ...props }) {
+      delete props.node;
+      return <CopyableBlockquote {...props}>{children}</CopyableBlockquote>;
     },
     table({ children, dir }) {
       // Put the direction on the frame so both the scroller and table follow it.

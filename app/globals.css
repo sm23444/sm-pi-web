@@ -1690,6 +1690,14 @@ pre, code {
   padding: 6px 11px;
   color: var(--text-muted);
 }
+.markdown-blockquote-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.markdown-blockquote-copy {
+  opacity: 0.72;
+}
 .markdown-table-frame {
   width: 100%;
   margin: 8px 0;
