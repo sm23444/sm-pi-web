@@ -1,9 +1,12 @@
-import { stat } from "fs/promises";
-import { resolve } from "path";
+import { lstat, stat } from "fs/promises";
+import { isAbsolute, resolve } from "path";
 import { NextResponse } from "next/server";
 import { getAllowedFileRoots, isExistingFilePathAllowed } from "@/lib/file-access";
 import { fileManagerPlatform, isFileManagerSupported, isLoopbackHost, launchFileManager } from "@/lib/open-in-file-manager";
 import { errorMessage } from "@/lib/errors";
+import { getGlobalSettingsPath, readGlobalSettings, updateGlobalSettings } from "@/lib/global-settings-file";
+import { hasParentDirectorySegment, hasWindowsStreamSegment } from "@/lib/path-security";
+import { isFilePathReferencedBySession } from "@/lib/session-file-references";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,11 +18,38 @@ function availabilityFor(request: Request): { supported: boolean; reason: string
   return { supported: true, reason: null };
 }
 
+function sessionRevealEnabled() {
+  return readGlobalSettings(getGlobalSettingsPath(), (settings) => settings.piWebRevealSessionFiles === true);
+}
+
 /** Lets the sidebar pick the button label and disable it when unavailable. */
 export async function GET(request: Request) {
   const { supported, reason } = availabilityFor(request);
   // Under WSL this is "win32": Explorer answers, so the button names it.
-  return NextResponse.json({ supported, reason, platform: fileManagerPlatform() });
+  const availability = { supported, reason, platform: fileManagerPlatform() };
+  if (!supported || !new URL(request.url).searchParams.has("settings")) return NextResponse.json(availability);
+  try {
+    return NextResponse.json({ ...availability, revealSessionFiles: await sessionRevealEnabled() });
+  } catch (error) {
+    return NextResponse.json({ error: errorMessage(error) }, { status: 500 });
+  }
+}
+
+export async function PUT(request: Request) {
+  const { supported, reason } = availabilityFor(request);
+  if (!supported) return NextResponse.json({ error: reason }, { status: 403 });
+  const body = await request.json().catch(() => null);
+  const enabled = body?.revealSessionFiles;
+  if (typeof enabled !== "boolean") return NextResponse.json({ error: "invalid-setting" }, { status: 400 });
+  try {
+    await updateGlobalSettings(getGlobalSettingsPath(), (settings) => {
+      if (enabled) settings.piWebRevealSessionFiles = true;
+      else delete settings.piWebRevealSessionFiles;
+    });
+    return NextResponse.json({ revealSessionFiles: enabled });
+  } catch (error) {
+    return NextResponse.json({ error: errorMessage(error) }, { status: 500 });
+  }
 }
 
 /**
@@ -33,21 +63,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: reason }, { status: 403 });
     }
 
-    const body = await request.json() as { cwd?: unknown; reveal?: unknown };
+    const body = await request.json() as { cwd?: unknown; reveal?: unknown; sessionId?: unknown };
     const reveal = typeof body.reveal === "string" && body.reveal.trim() !== "";
     const requested = reveal ? body.reveal : body.cwd;
     if (typeof requested !== "string" || !requested.trim()) {
       return NextResponse.json({ error: "cwd-required" }, { status: 400 });
     }
+    const denied = () => NextResponse.json({ error: "access-denied" }, { status: 403 });
+    if (hasParentDirectorySegment(requested) || hasWindowsStreamSegment(requested)) return denied();
     const target = resolve(requested);
-    // Authorize before touching the path, so a location outside the allowed
-    // roots answers 403 whether or not it exists.
     const roots = await getAllowedFileRoots();
     if (!isExistingFilePathAllowed(target, roots)) {
-      return NextResponse.json({ error: "access-denied" }, { status: 403 });
-    }
-    const isDirectory = (await stat(target)).isDirectory();
-    if (!reveal && !isDirectory) {
+      // A chat reference can select one local file, never open a directory or add a root.
+      if (!reveal || typeof body.sessionId !== "string" || !isAbsolute(requested)
+        || (process.platform === "win32" && !/^[a-z]:[\\/]/i.test(requested))
+        || !await sessionRevealEnabled()
+        || !await isFilePathReferencedBySession(target, body.sessionId)) return denied();
+      const file = await lstat(target).catch(() => null);
+      if (!file?.isFile()) return denied();
+    } else if (!reveal && !(await stat(target)).isDirectory()) {
       return NextResponse.json({ error: "not-a-directory" }, { status: 400 });
     }
 

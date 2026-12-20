@@ -18,6 +18,7 @@ import { SvgBlock } from "./SvgBlock";
 import { FolderIcon } from "./SidebarIcons";
 
 const MarkdownLinkContext = createContext(false);
+export const MarkdownSessionContext = createContext<string | undefined>(undefined);
 
 interface MarkdownBodyProps {
   children: string;
@@ -194,6 +195,7 @@ function renderFence(lang: string, code: string, isStreaming: boolean | undefine
 
 export const MarkdownBody = memo(function MarkdownBody({ children, className, isStreaming, cwd, onOpenFile, onNavigateLink, keepLineBreaks, keepTextLayout }: MarkdownBodyProps) {
   const { t } = useI18n();
+  const sessionId = useContext(MarkdownSessionContext);
   const [fileManagerError, setFileManagerError] = useState(false);
   const normalizedMarkdown = useMemo(() => normalizeDisplayMath(children), [children]);
   // A streaming reply grows by a few characters per chunk; parsing all of it
@@ -285,7 +287,7 @@ export const MarkdownBody = memo(function MarkdownBody({ children, className, is
                 void fetch("/api/open-in-explorer", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ reveal: fileLink.path }),
+                  body: JSON.stringify({ reveal: fileLink.path, sessionId }),
                 }).then((response) => setFileManagerError(!response.ok)).catch(() => setFileManagerError(true));
               }}
             >
@@ -324,7 +326,7 @@ export const MarkdownBody = memo(function MarkdownBody({ children, className, is
         </div>
       );
     },
-  }), [cwd, fileManagerError, isStreaming, onOpenFile, onNavigateLink, t]);
+  }), [cwd, fileManagerError, isStreaming, onOpenFile, onNavigateLink, sessionId, t]);
 
   return (
     <div className={["markdown-body", "markdown-bidi", className].filter(Boolean).join(" ")}>

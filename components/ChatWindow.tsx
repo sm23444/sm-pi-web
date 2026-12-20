@@ -43,7 +43,7 @@ import type { DroppedItem } from "@/lib/file-upload-client";
 import { attachFilesToChat, dropIntoChat, type ChatDropTarget } from "@/lib/chat-drop";
 import type { SessionReferenceTarget } from "@/lib/session-reference-target";
 import { MessageView } from "./MessageView";
-import { MarkdownBody } from "./MarkdownBody";
+import { MarkdownBody, MarkdownSessionContext } from "./MarkdownBody";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { getUserMessageDraftImages, getUserMessageText } from "@/lib/composer-images";
 import { DirectoryPicker } from "./DirectoryPicker";
@@ -1140,6 +1140,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
 
   return (
     <WebCardContext.Provider value={webCardContext}>
+    <MarkdownSessionContext.Provider value={session?.id ?? sessionIdRef.current ?? undefined}>
     <div
       ref={chatRootRef}
       className="chat-content relative flex h-full min-w-0 flex-col overflow-hidden"
@@ -1668,6 +1669,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
         />
       )}
     </div>
+    </MarkdownSessionContext.Provider>
     </WebCardContext.Provider>
   );
 }

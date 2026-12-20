@@ -88,6 +88,9 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
   const [builtinToolsSaving, setBuiltinToolsSaving] = useState(false);
   const [builtinToolsError, setBuiltinToolsError] = useState<string | null>(null);
   const [thinkingExpanded, setThinkingExpanded] = useState(false);
+  const [revealSessionFiles, setRevealSessionFiles] = useState<boolean | null>(null);
+  const [revealSaving, setRevealSaving] = useState(false);
+  const [revealError, setRevealError] = useState<string | null>(null);
   const [notices, setNotices] = useState<NoticeSettings | null>(null);
   const [noticeSaving, setNoticeSaving] = useState<NoticeSettingKey | null>(null);
   const [noticesError, setNoticesError] = useState<string | null>(null);
@@ -107,6 +110,37 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
       .then((data: { enabled?: boolean } | null) => setWebAuthEnabled(data?.enabled === true))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/open-in-explorer?settings=1")
+      .then((response) => readJsonOrThrow<{ supported: boolean; revealSessionFiles?: boolean }>(response))
+      .then((data) => {
+        if (!cancelled && data.supported) setRevealSessionFiles(data.revealSessionFiles === true);
+      })
+      .catch((cause) => {
+        if (!cancelled) setRevealError(errorMessage(cause));
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const toggleRevealSessionFiles = async (enabled: boolean) => {
+    setRevealSaving(true);
+    setRevealError(null);
+    try {
+      const response = await fetch("/api/open-in-explorer", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revealSessionFiles: enabled }),
+      });
+      const data = await readJsonOrThrow<{ revealSessionFiles: boolean }>(response);
+      setRevealSessionFiles(data.revealSessionFiles);
+    } catch (cause) {
+      setRevealError(errorMessage(cause));
+    } finally {
+      setRevealSaving(false);
+    }
+  };
 
   const logOut = async () => {
     setLoggingOut(true);
@@ -396,6 +430,18 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
               onChange={onQuoteSelectionChange}
             />
           </div>
+          {revealSessionFiles !== null && (
+            <div className="settings-chat-option settings-chat-switch-option">
+              <span>{t("settings.revealSessionFiles")}</span>
+              <ConfigSwitch
+                checked={revealSessionFiles}
+                loading={revealSaving}
+                label={t("settings.revealSessionFiles")}
+                onChange={(enabled) => void toggleRevealSessionFiles(enabled)}
+              />
+            </div>
+          )}
+          {revealError && <p role="alert" className="settings-general-error">{revealError}</p>}
           <div className="settings-chat-option settings-chat-switch-option" role="radiogroup" aria-label={t("settings.enterSendMode")}>
             <span>{t("settings.enterSendMode")}</span>
             <div className="settings-send-mode-options">
