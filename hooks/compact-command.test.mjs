@@ -1,6 +1,39 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { interpolateMessage } from "../lib/i18n/format.ts";
+import { zhCNLocale } from "../lib/i18n/messages/zh-CN.ts";
 import { deferred, refusal, renderSession, sessionRead } from "./__fixtures__/agent-session-harness.mjs";
+
+const zh = (key, params) => interpolateMessage(zhCNLocale.messages[key], params);
+
+test("/auto-compact reports both changes in the interface language", async (t) => {
+  let enabled = false;
+  const { hook, step, notices } = await renderSession(t, {
+    props: { t: zh },
+    server: { commands: {
+      get_state: () => ({ autoCompactionEnabled: enabled }),
+      set_auto_compaction: (command) => { enabled = command.enabled; },
+    } },
+  });
+  for (const [expected, message] of [[true, "已开启自动上下文压缩"], [false, "已关闭自动上下文压缩"]]) {
+    const result = await hook.result.handleBuiltinSlashCommand("/auto-compact");
+    await step();
+    assert.equal(enabled, expected);
+    assert.deepEqual(result, { handled: true, message });
+    assert.deepEqual(notices().at(-1), { type: "success", message });
+  }
+});
+
+test("/name and /copy localize validation errors, not server errors", async (t) => {
+  const { hook } = await renderSession(t, {
+    props: { t: zh },
+    server: { commands: { set_session_name: () => refusal("Server rejected name") } },
+  });
+  const run = hook.result.handleBuiltinSlashCommand;
+  assert.equal((await run("/name")).error, "用法：/name <名称>");
+  assert.equal((await run("/copy")).error, "没有可复制的助手回复");
+  assert.equal((await run("/name Plans")).error, "Server rejected name");
+});
 
 // `/compact` must not hold the composer hostage. runBuiltinCommand keeps the
 // composer's <fieldset> disabled until the builtin command resolves, and a
@@ -107,13 +140,13 @@ test("a fresh composer's /name gives its new session a sidebar row", async (t) =
   const created = [];
   const { hook, step } = await renderSession(t, {
     session: null,
-    props: { chatInputRef: { current: { rekeyDraft() {} } }, onSessionCreated: (row) => created.push(row.id) },
+    props: { t: zh, chatInputRef: { current: { rekeyDraft() {} } }, onSessionCreated: (row) => created.push(row.id) },
     server: { commands: { set_session_name: () => null } },
   });
   // A command needs the session: a fresh composer starts it first (ensure_session).
   const result = await hook.result.handleBuiltinSlashCommand("/name Plans");
   await step();
-  assert.deepEqual(result, { handled: true, message: "Session renamed to Plans" });
+  assert.deepEqual(result, { handled: true, message: "会话已重命名为「Plans」" });
   assert.deepEqual(created, ["s1"]);
 });
 

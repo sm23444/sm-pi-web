@@ -2223,7 +2223,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         addNotice({ type: "error", message: result.error });
       } else if (!result.action) {
         // A command that opens a panel says nothing: the panel is the answer.
-        addNotice({ type: "success", message: result.message ?? "Command completed" });
+        addNotice({ type: "success", message: result.message ?? translate("chat.commandCompleted") });
       }
       return result;
     };
@@ -2231,7 +2231,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     try {
       switch (commandName) {
         case "compact": {
-          if (!sid || isCompacting) return complete({ handled: true, error: "No active session to compact" });
+          if (!sid || isCompacting) return complete({ handled: true, error: translate("chat.compactNoSession") });
           // Detached on purpose. This must resolve now: runBuiltinCommand holds
           // the composer's fieldset disabled until the command resolves, and the
           // compact POST blocks for the whole compaction, which read as an input
@@ -2247,7 +2247,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         }
 
         case "auto-compact": {
-          if (!sid) return complete({ handled: true, error: "No active session" });
+          if (!sid) return complete({ handled: true, error: translate("i18n.noActiveSession") });
           // Read the live wrapper (this POST starts it if idle) so the toggle
           // follows settings.json, not the React default of `true`.
           const liveState = await sendAgentCommand<AgentStateResponse>(sid, { type: "get_state" });
@@ -2260,8 +2260,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           return complete({
             handled: true,
             message: nextEnabled
-              ? "Auto-compaction enabled"
-              : "Auto-compaction disabled",
+              ? translate("chat.autoCompactEnabled")
+              : translate("chat.autoCompactDisabled"),
           });
         }
 
@@ -2278,15 +2278,15 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         }
 
         case "name": {
-          if (!sid) return complete({ handled: true, error: "No active session to name" });
-          if (!args) return complete({ handled: true, error: "Usage: /name <name>" });
+          if (!sid) return complete({ handled: true, error: translate("chat.nameNoSession") });
+          if (!args) return complete({ handled: true, error: translate("chat.nameUsage") });
           await sendAgentCommand(sid, { type: "set_session_name", name: args });
           if ((await loadSession(sid)).status === "loaded") promoteNewSession();
-          return complete({ handled: true, message: `Session renamed to ${args}` });
+          return complete({ handled: true, message: translate("chat.nameSuccess", { name: args }) });
         }
 
         case "session": {
-          if (!sid) return complete({ handled: true, error: "No active session" });
+          if (!sid) return complete({ handled: true, error: translate("i18n.noActiveSession") });
           if (!onSessionStatsPanelOpen) return complete({ handled: true, message: formatSessionSummary(sessionStats, translate) });
           const stats = await sendAgentCommand<SessionStatsInfo>(sid, { type: "get_session_stats" });
           if (stats) {
@@ -2311,20 +2311,20 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         }
 
         case "copy": {
-          if (!sid) return complete({ handled: true, error: "No active session" });
+          if (!sid) return complete({ handled: true, error: translate("i18n.noActiveSession") });
           const data = await sendAgentCommand<LastAssistantTextResponse>(sid, { type: "get_last_assistant_text" });
           const textToCopy = data?.text ?? "";
-          if (!textToCopy) return complete({ handled: true, error: "No assistant message to copy" });
+          if (!textToCopy) return complete({ handled: true, error: translate("chat.copyNoMessage") });
           // copyText falls back to execCommand where navigator.clipboard is
           // missing: a page served over plain HTTP from a LAN address.
           await copyText(textToCopy);
-          return complete({ handled: true, message: "Copied last assistant message" });
+          return complete({ handled: true, message: translate("chat.copySuccess") });
         }
 
         case "clone": {
-          if (!sid) return complete({ handled: true, error: "No active session to clone" });
+          if (!sid) return complete({ handled: true, error: translate("chat.cloneNoSession") });
           if (agentRunningRef.current || bashRunningRef.current) {
-            return complete({ handled: true, error: "Cannot clone while the session is running" });
+            return complete({ handled: true, error: translate("chat.cloneRunning") });
           }
           const appended = appendedLeafRef.current;
           const result = await sendAgentCommand<{ cancelled?: boolean; byExtension?: boolean; newSessionId?: string }>(sid, {
@@ -2337,9 +2337,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           // (the handler tells why, if it wants to).
           if (result?.cancelled && result.byExtension) return { handled: true };
           if (result?.cancelled || !result?.newSessionId) {
-            return complete({ handled: true, error: "Cannot clone an empty or unsaved session" });
+            return complete({ handled: true, error: translate("chat.cloneEmpty") });
           }
-          const completed = complete({ handled: true, message: "Cloned current session branch" });
+          const completed = complete({ handled: true, message: translate("chat.cloneSuccess") });
           onSessionForked?.(result.newSessionId);
           return completed;
         }

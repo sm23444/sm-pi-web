@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { enMessages } from "../lib/i18n/messages/en.ts";
 import { renderSession, sessionRead } from "./__fixtures__/agent-session-harness.mjs";
 
 // `/clone` asks pi's `session_before_fork` handlers, as pi's /clone does. A handler's
@@ -10,7 +11,7 @@ import { renderSession, sessionRead } from "./__fixtures__/agent-session-harness
 async function clone(t, reply) {
   const forked = [];
   const session = await renderSession(t, {
-    props: { onSessionForked: (id) => forked.push(id) },
+    props: { t: (key) => enMessages[key], onSessionForked: (id) => forked.push(id) },
     // The branch on screen ends at leaf-1: the copy is taken from there.
     server: { read: (sid) => sessionRead(sid, { leafId: "leaf-1" }), commands: { clone: () => reply } },
   });
