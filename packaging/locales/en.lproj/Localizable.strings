@@ -4,6 +4,14 @@
 "port.inUse.title" = "Port %@ is in use";
 "port.inUse.detail" = "Pi Web may already be running.";
 "port.inUse.open" = "Open in Browser";
+"port.menu" = "Set port (%@)…";
+"port.title" = "Change the port?";
+"port.detail" = "Pi Web restarts at the new address and running sessions stop. Bookmarks, an installed web app and what the browser keeps for Pi Web, such as the theme, stay with the old address.";
+"port.inUse.other" = "Use Another Port…";
+"port.otherTitle" = "Use another port";
+"port.otherDetail" = "Pi Web uses this port from now on. You can change it again in Pi Web's menu.";
+"port.invalid" = "Enter a whole number from 1 to 65535 on Windows or 1024 to 65535 on macOS.";
+"port.unavailable" = "Port %@ is in use or reserved. Choose another.";
 "button.quit" = "Quit";
 "error.title" = "Pi Web could not run";
 "error.showLog" = "Show Log";
@@ -41,7 +49,4 @@
 "service.start" = "Start server";
 "service.stop" = "Stop server";
 "service.restart" = "Restart server";
-"port.menu" = "Set port (%@)…";
 "port.change" = "Set port";
-"port.detail" = "Enter a port from 1 to 65535. Changing it restarts the server and interrupts active tasks.";
-"port.invalid" = "Enter a whole number from 1 to 65535.";

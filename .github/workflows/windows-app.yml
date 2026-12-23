@@ -16,6 +16,7 @@ on:
       - "packaging/locales/**"
       - "packaging/node-version"
       - "packaging/exit-with-app.cjs"
+      - "packaging/slim-next.mjs"
       - ".github/workflows/windows-app.yml"
   workflow_dispatch:
 
@@ -59,7 +60,7 @@ jobs:
       - name: Build Pi Web (arm64)
         run: ARCH=arm64 REQUIRE_LAUNCHER=1 PI_WEB_TARBALL="$TARBALL" packaging/windows/build-app.sh
 
-      # Unzip it as a user would and start it, three times:
+      # Unzip it as a user would and start it twice:
       # 1. it serves the page, notices a newer release in a local feed (its
       #    log says so) without opening any window (UI Automation finds none:
       #    the tray icon's red dot is the whole notice), and when the launcher
@@ -67,7 +68,7 @@ jobs:
       #    and next-server with it;
       # 2. with access from other devices on (stored as the app stores it),
       #    it listens on every interface and asks the LAN address for the
-      #    password.
+      #    password. The port chosen in the menu (stored too) wins over PORT.
       - name: Start the x64 app
         shell: powershell
         run: |
@@ -135,6 +136,9 @@ jobs:
           [System.IO.File]::WriteAllBytes((Join-Path $data "remote-access-password"), $sealed)
           New-Item -Path "HKCU:\Software\SM Pi Web" -Force | Out-Null
           Set-ItemProperty -Path "HKCU:\Software\SM Pi Web" -Name RemoteAccess -Value 1 -Type DWord
+          $env:PORT = "$port"
+          $port = 30198
+          Set-Content -Path (Join-Path $data "port.txt") -Value "$port" -Encoding ascii
           $app = Start-Process -FilePath $exe -PassThru
           $null = Wait-Page "http://127.0.0.1:$port/login"
           $listen = @(Get-NetTCPConnection -LocalPort $port -State Listen | ForEach-Object { $_.LocalAddress })

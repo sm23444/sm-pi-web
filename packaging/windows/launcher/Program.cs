@@ -18,7 +18,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
-using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -89,16 +88,25 @@ namespace PiWeb
             try
             {
                 port = Settings.Port;
+                while (Port.InUse(port))
+                {
+                    var choice = Dialog.Show(L.T("port.inUse.title", port), L.T("port.inUse.detail"),
+                        L.T("port.inUse.open"), L.T("port.inUse.other"), L.T("button.quit"));
+                    if (choice != 1)
+                    {
+                        if (choice == 0) Open(Url);
+                        return false;
+                    }
+                    var other = PortDialog.Ask(L.T("port.otherTitle"), L.T("port.otherDetail"), L.T("button.ok"),
+                        Port.Suggestion(port), null);
+                    if (other == null) continue;
+                    Settings.Port = other;
+                    port = other;
+                }
                 BuildTray();
                 openListener = ThreadPool.RegisterWaitForSingleObject(openRequest, (state, timeout) =>
                     ui.BeginInvoke(new Action(OpenUrl)), null, Timeout.Infinite, false);
-                if (PortInUse(port))
-                {
-                    if (Dialog.Show(L.T("port.inUse.title", port), L.T("port.inUse.detail"),
-                        L.T("port.inUse.open"), L.T("port.change")) == 0) Open(Url);
-                    else ChangePort();
-                }
-                else StartServer();
+                StartServer();
             }
             catch (Exception error)
             {
@@ -109,62 +117,20 @@ namespace PiWeb
             return true;
         }
 
-        static bool PortInUse(string port)
-        {
-            int number;
-            if (!int.TryParse(port, out number) || number <= 0 || number > 65535) return false;
-            using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
-            {
-                try
-                {
-                    socket.ExclusiveAddressUse = true;
-                    socket.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Any, number));
-                    return false;
-                }
-                catch (SocketException)
-                {
-                    return true;
-                }
-            }
-        }
-
         // MARK: Server
 
         void ChangePort()
         {
-            using (var form = Dialog.NewForm())
+            var chosen = PortDialog.Ask(L.T("port.title"), L.T("port.detail"), L.T("port.change"), port, port);
+            if (chosen == null || chosen == port) return;
+            try { Settings.Port = chosen; }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
-                var layout = Dialog.NewLayout(form, L.T("port.change"), L.T("port.detail"));
-                var input = new TextBox { Text = port, Width = 120, Margin = new Padding(0, 12, 0, 0) };
-                layout.Controls.Add(input);
-                var apply = false;
-                Dialog.AddButtons(form, layout, new[] { L.T("button.ok"), L.T("button.cancel") }, i => apply = i == 0);
-                form.ActiveControl = input;
-                form.ShowDialog();
-                if (!apply) return;
-                int number;
-                if (!int.TryParse(input.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out number)
-                    || number < 1 || number > 65535)
-                {
-                    Dialog.Show(L.T("port.change"), L.T("port.invalid"), L.T("button.ok"));
-                    return;
-                }
-                var next = number.ToString(CultureInfo.InvariantCulture);
-                if (next == port) return;
-                if (PortInUse(next))
-                {
-                    Dialog.Show(L.T("port.inUse.title", next), L.T("port.inUse.detail"), L.T("button.ok"));
-                    return;
-                }
-                try { Settings.Port = next; }
-                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
-                {
-                    Dialog.Show(L.T("port.change"), error.Message, L.T("button.ok"));
-                    return;
-                }
-                port = next;
-                RestartServer();
+                Dialog.Show(L.T("port.change"), error.Message, L.T("button.ok"));
+                return;
             }
+            port = chosen;
+            RestartServer();
         }
 
         void StartServer()
@@ -189,7 +155,7 @@ namespace PiWeb
 
             // exit-with-app.cjs stops the server once this app is gone: a second
             // line behind the job below, should the job not take.
-            var info = new ProcessStartInfo(node, "-r " + Quote(preload) + " " + Quote(script))
+            var info = new ProcessStartInfo(node, "-r " + Quote(preload) + " " + Quote(script) + " --port " + Quote(port))
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -201,7 +167,6 @@ namespace PiWeb
                 WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             };
             var env = info.EnvironmentVariables;
-            env["PORT"] = port;
             env["PI_WEB_APP_PID"] = Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture);
             // The bundled Node comes last: a Node the user installed stays the
             // one their own projects get.
@@ -355,9 +320,9 @@ namespace PiWeb
             {
                 StopServer();
                 // Next releases its listener just after the launcher exits.
-                for (int i = 0; i < 40 && PortInUse(port); i++) Thread.Sleep(50);
+                for (int i = 0; i < 40 && Port.InUse(port); i++) Thread.Sleep(50);
             }
-            if (PortInUse(port))
+            if (Port.InUse(port))
             {
                 Dialog.Show(L.T("port.inUse.title", port), L.T("port.inUse.detail"), L.T("button.ok"));
                 return;
@@ -721,6 +686,19 @@ namespace PiWeb
             layout.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(440, 0) });
             form.Controls.Add(layout);
             return layout;
+        }
+
+        /// What was wrong with the last answer, in red above the fields.
+        public static void AddProblem(FlowLayoutPanel layout, string problem)
+        {
+            layout.Controls.Add(new Label
+            {
+                Text = problem,
+                AutoSize = true,
+                MaximumSize = new Size(440, 0),
+                ForeColor = Color.Firebrick,
+                Margin = new Padding(0, 8, 0, 0),
+            });
         }
 
         /// The first button is the default (Enter), the last one Esc.

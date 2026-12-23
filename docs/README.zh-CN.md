@@ -6,7 +6,7 @@
 
 这是基于 [agegr/pi-web](https://github.com/agegr/pi-web) 的个人 fork。本仓库的 Windows 版默认使用 30142。下方「快速开始」里的官方下载和 npm 命令提供作者原版。
 
-**[在线体验演示 →](https://agegr.github.io/pi-web/)**：真实界面，带示例会话和文件，直接在浏览器里运行；回复都是预设的。
+<a href="https://agegr.github.io/pi-web/"><img src="https://raw.githubusercontent.com/agegr/pi-web/main/docs/website.svg" height="56" alt="Pi Web website: agegr.github.io/pi-web"></a>
 
 中文微信群：请查看 [GitHub Discussions 帖子](https://github.com/agegr/pi-web/discussions/271)。
 
@@ -20,7 +20,7 @@
 - **项目文件工具**：浏览和上传文件、查看 Git Diff，并预览源码、Markdown、图片、音频、PDF 和 DOCX；文件变化后会自动刷新。
 - **Git worktree**：从侧边栏切换 checkout，同时把同一仓库不同 worktree 的会话归在一起。
 - **网页配置**：无需离开 Pi Web，即可管理 Provider 登录和 API Key、模型、模型测试、插件包及技能。
-- **英文、简体中文、繁体中文、韩文和俄文界面**：Pi Web 首次打开时跟随浏览器语言，也可在「设置 → 常规 → 语言」中切换语言。
+- **英文、简体中文、繁体中文、韩文、俄文和阿拉伯文界面**：Pi Web 首次打开时跟随浏览器语言，也可在「设置 → 常规 → 语言」中切换语言。
 
 ## 本 Fork 的改动和部署
 
